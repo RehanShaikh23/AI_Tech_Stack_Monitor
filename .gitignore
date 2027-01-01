@@ -1,0 +1,13 @@
+/target/
+.env
+.env.*
+!.env.example
+.idea/
+.vscode/
+*.iml
+*.log
+*.class
+*.jar
+*.pem
+*.key
+.DS_Store

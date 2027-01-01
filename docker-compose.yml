@@ -1,0 +1,45 @@
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: tech_monitor
+      MYSQL_USER: ${DB_USER:?Set DB_USER}
+      MYSQL_PASSWORD: ${DB_PASS:?Set DB_PASS}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD}
+      MYSQL_ROOT_HOST: localhost
+    volumes:
+      - monitor-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql --user=\"$$MYSQL_USER\" --database=tech_monitor -e 'SELECT 1' >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 24
+      start_period: 60s
+  backend:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${HOST_PORT:-8080}:8080"
+    environment:
+      DB_URL: ${DB_URL:?Set DB_URL}
+      DB_USER: ${DB_USER:?Set DB_USER}
+      DB_PASS: ${DB_PASS:?Set DB_PASS}
+      AGENT_API_KEY: ${AGENT_API_KEY:?Set AGENT_API_KEY}
+      GITHUB_TOKEN: ${GITHUB_TOKEN:?Set GITHUB_TOKEN}
+      CONTEXT_SIGNING_KEY: ${CONTEXT_SIGNING_KEY:?Set CONTEXT_SIGNING_KEY}
+      CONNECT_SECONDS: ${CONNECT_SECONDS:-4}
+      READ_SECONDS: ${READ_SECONDS:-10}
+      HTTP_ATTEMPTS: ${HTTP_ATTEMPTS:-3}
+      MAX_MANIFESTS: ${MAX_MANIFESTS:-40}
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+      start_period: 90s
+volumes:
+  monitor-data:
