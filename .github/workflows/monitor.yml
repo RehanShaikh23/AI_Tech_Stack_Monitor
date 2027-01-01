@@ -1,0 +1,114 @@
+name: Daily stack monitor
+
+on:
+  schedule:
+    # 06:37 IST. Make holds the authenticated payload for its 08:00 IST run.
+    - cron: '7 1 * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Delivery mode
+        required: true
+        type: choice
+        default: test
+        options: [test, daily, dry-run]
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: stack-monitor-main
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    if: github.ref == 'refs/heads/main' && github.event.repository.private == false && !github.event.repository.fork
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      MODE: ${{ inputs.mode || 'daily' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Build and check the runner
+        run: |
+          python3 -m unittest discover -s scripts
+          mvn -B -ntp -DskipTests package
+      - name: Start isolated MySQL and restore the previous public scan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          export MYSQL_PASSWORD="$(openssl rand -hex 32)"
+          export MYSQL_ROOT_PASSWORD="$(openssl rand -hex 32)"
+          echo "::add-mask::$MYSQL_PASSWORD"
+          echo "::add-mask::$MYSQL_ROOT_PASSWORD"
+          docker run -d --name monitor-db -p 127.0.0.1:3307:3306 -e MYSQL_USER=monitor \
+            -e MYSQL_PASSWORD -e MYSQL_ROOT_PASSWORD -e MYSQL_DATABASE=tech_monitor \
+            -e MYSQL_INITDB_SKIP_TZINFO=1 mysql:8.4
+          sql() { docker exec -i monitor-db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" exec mysql -h 127.0.0.1 -u monitor tech_monitor'; }
+          for i in {1..90}; do
+            if echo 'SELECT 1' | sql 2>/dev/null; then break; fi
+            sleep 2
+          done
+          echo 'SELECT 1' | sql
+          echo "DB_PASS=$MYSQL_PASSWORD" >> "$GITHUB_ENV"
+          if [[ "$MODE" != daily ]]; then exit 0; fi
+          prior=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=monitor-state&per_page=100" \
+            --jq '[.artifacts[] | select(.workflow_run.head_branch == "main" and .workflow_run.head_repository_id == .workflow_run.repository_id)] | sort_by(.id) | last | .workflow_run.id // empty')
+          if [[ -n "$prior" ]]; then
+            workflow=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$prior" --jq '.path')
+            [[ "$workflow" == ".github/workflows/monitor.yml" ]]
+            gh run download "$prior" --name monitor-state --dir "$RUNNER_TEMP/history"
+            gzip -dc "$RUNNER_TEMP/history/history.sql.gz" | sql
+            echo "Restored history from run $prior"
+          else
+            echo "No earlier state found. Starting a new history."
+          fi
+      - name: Scan live sources and build the HTML digest
+        env:
+          DB_URL: jdbc:mysql://127.0.0.1:3307/tech_monitor?connectionTimeZone=UTC&allowPublicKeyRetrieval=true&sslMode=DISABLED
+          DB_USER: monitor
+          GITHUB_TOKEN: ${{ github.token }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+        run: |
+          set -euo pipefail
+          export AGENT_API_KEY="$(openssl rand -hex 32)"
+          export CONTEXT_SIGNING_KEY="$(openssl rand -hex 32)"
+          echo "::add-mask::$AGENT_API_KEY"
+          echo "::add-mask::$CONTEXT_SIGNING_KEY"
+          env -u OPENROUTER_API_KEY java -jar target/tech-monitor-1.0.0.jar --server.address=127.0.0.1 > "$RUNNER_TEMP/backend.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in {1..90}; do
+            if curl -fs http://127.0.0.1:8080/actuator/health > /dev/null; then break; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:8080/actuator/health
+          python3 scripts/monitor.py scan
+      - name: Checkpoint daily claims before queueing email
+        if: env.MODE == 'daily'
+        run: |
+          set -eo pipefail
+          docker exec monitor-db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" exec mysqldump --single-transaction --no-tablespaces --set-gtid-purged=OFF -u monitor tech_monitor' | gzip > target/history.sql.gz
+          gzip -t target/history.sql.gz
+      - uses: actions/upload-artifact@v4
+        if: env.MODE == 'daily'
+        with:
+          name: monitor-state
+          path: target/history.sql.gz
+          if-no-files-found: error
+          retention-days: 30
+      - name: Queue for Make
+        if: env.MODE != 'dry-run'
+        env:
+          MAKE_WEBHOOK_URL: ${{ secrets.MAKE_WEBHOOK_URL }}
+          MAKE_WEBHOOK_KEY: ${{ secrets.MAKE_WEBHOOK_KEY }}
+        run: python3 scripts/monitor.py deliver
