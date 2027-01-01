@@ -19,7 +19,7 @@ RELEASES = {
     "spring security": "spring-projects/spring-security",
     "spring ai": "spring-projects/spring-ai",
     "hibernate": "hibernate/hibernate-orm",
-    "react": "facebook/react",
+    "react": "react/react",
     "aws sdk java v2": "aws/aws-sdk-java-v2",
 }
 TAGS = {
@@ -191,7 +191,8 @@ def scan():
             return operation()
         except (Unavailable, KeyError, ValueError, IndexError, ET.ParseError, TypeError, AttributeError) as exc:
             failures.append(label)
-            print(f"::warning::{label} incomplete ({type(exc).__name__})")
+            cause = str(exc) if isinstance(exc, Unavailable) else type(exc).__name__
+            print(f"::warning::{label} incomplete ({cause})")
             return None
 
     inventory = api(path + "/inventory")

@@ -1,4 +1,35 @@
-# Daily stack monitor in Make
+# Delivery from GitHub Actions through Make
+
+## Active architecture
+
+The scheduled [GitHub workflow](../.github/workflows/monitor.yml) starts at 01:07 UTC, or 06:37 India time. GitHub runs Spring Boot and MySQL on the same temporary VM. [The runner](../scripts/monitor.py) polls sources, prepares context, applies the free-only model policy and posts the finished digest to a [scheduled Make webhook](https://help.make.com/webhooks). Make holds the queue until **08:00 Asia/Kolkata**. The GitHub schedule is a preparation window, not an email trigger. A late report can wait until the next scheduled window.
+
+### Set up a replacement scenario
+
+1. Create **Webhooks → Custom webhook** and a dedicated keychain under **API key authentication**. Require the `x-make-apikey` header. Save a new scenario without activating it. Do not reuse a webhook from another project.
+2. In the GitHub repository open **Settings → Secrets and variables → Actions**. Add `MAKE_WEBHOOK_URL` with the private US2 hook URL and `MAKE_WEBHOOK_KEY` with the matching key. Never store them in a repository variable, blueprint, output artifact or issue. GitHub supplies the short-lived read-only token for code and history access.
+3. Select **Detect new values** on the Make webhook. In GitHub Actions manually run **Daily stack monitor** on main in **test** mode. The submitted JSON has the fields `subject`, `htmlBody`, `shouldSendEmail`, `relevantCount`, `reportDate`, `mode`, `checked` and `geminiAnalyses`. Use the detected values to map the next module. Schema detection can consume the sample without sending mail.
+4. Add **Gmail → Send an email**, select the authorized Gmail connection and set the recipient to the approved fixed mailbox. Map Subject to webhook `subject` and Raw HTML Content to `htmlBody`. Do not map recipients or sender from webhook fields. A zero-count report already has a brief status body, with no repeated update cards.
+5. Select **Run once** and dispatch **initial-test** once to send the first labeled report and checkpoint its actual recommendations. Check Gmail's module output and message ID. Verify the destination mailbox received one HTML email with the **[TEST]** prefix. Dispatch **verify-history** to restore the checkpoint without sending or changing it. Use **test** only for isolated samples because it starts with an empty database.
+6. In [Schedule settings](https://help.make.com/schedule-a-scenario) choose **Every day**, set the organization-local equivalent of **08:00 Asia/Kolkata** (02:30 UTC), and save and activate the scenario. Verify the next scheduled run. Do not use immediate execution for daily delivery.
+
+### Model policy
+
+Only the hosted runner calls OpenRouter. This keeps the signed evidence on the VM and makes every suggested edit pass Spring's verification before Make sees it. When a free Gemini variant is available, set `OPENROUTER_API_KEY` as an Actions secret. The runner inspects the [public catalog](https://openrouter.ai/api/v1/models) daily and accepts only an explicit `google/gemini-…:free` entry with structured output and zero input, output and request pricing. It enforces zero [provider price limits](https://openrouter.ai/docs/guides/routing/provider-selection), no provider fallback, and no alternate models. No credit purchase is needed. An absent credential, unavailable free model, rejected answer or model error selects a predefined, non-AI review tied to the verified snippet.
+
+The exact [OpenRouter Chat Completions](https://openrouter.ai/docs/guides/features/structured-outputs) body is built by `openrouter_body` in the runner from Spring's prompt. It passes only the system text and evidence message with a strict JSON schema. It never passes the context token. The unit tests mock the success path because free model availability changes.
+
+### Recovery
+
+The workflow serializes runs, claims recommendations once and checkpoints MySQL before sending a daily webhook. A successful HTTP submission confirms queue acceptance only. Make history and Gmail are the delivery record. The private runner is gone by the scheduled send, so the hosted mode does not call the persistent backend's delivery acknowledgement endpoint. Do not interpret an unconfirmed database row as permission to resend.
+
+If delivery is uncertain, inspect the queue, Make execution history and Gmail Sent before replaying anything. Recover the HTML from the corresponding report log if the webhook failed after checkpointing. Retain a recent valid monitor-state backup across any pause longer than 30 days. With no history the runner starts fresh and can rediscover earlier releases. Use the isolated **dry-run** mode to test changes without delivery or checkpointing.
+
+---
+
+# Alternative self-hosted setup
+
+The remaining sections document the original direct-Gemini integration for a separate, persistent HTTPS backend. Do not enable these routes alongside the hosted scenario. They use different credentials, scheduling and email acknowledgement semantics.
 
 Use a separate scenario. Leave existing webhook and Gmail workflows alone. This guide uses Make for scheduling, source polling, Gemini and delivery. Spring reads repository contents and owns evidence, deduplication and reporting. The [Gemini API](https://ai.google.dev/api/generate-content) is called directly. No OpenRouter key is involved.
 
@@ -21,7 +52,7 @@ On each GitHub route call the following [release endpoints](https://docs.github.
 | spring security | https://api.github.com/repos/spring-projects/spring-security/releases?per_page=30 |
 | spring ai | https://api.github.com/repos/spring-projects/spring-ai/releases?per_page=30 |
 | hibernate | https://api.github.com/repos/hibernate/hibernate-orm/releases?per_page=30 |
-| react | https://api.github.com/repos/facebook/react/releases?per_page=30 |
+| react | https://api.github.com/repos/react/react/releases?per_page=30 |
 | aws sdk java v2 | https://api.github.com/repos/aws/aws-sdk-java-v2/releases?per_page=30 |
 
 Iterate the array, require **draft = false**, **prerelease = false**, a nonempty published_at, and a tag matching `^v?([0-9]+(?:[.][0-9]+){1,3}(?:[.]Final)?)$`. Use **Text parser → Match pattern**, global match off. Use group 1 for releaseVersion. Restrict to your supported major or minor line by adding a version prefix filter if needed. For high-volume repositories paginate using the next link until the last successful polling date is covered. Start with a seven-day overlap and replay a longer window after any outage.

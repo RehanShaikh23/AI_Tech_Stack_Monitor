@@ -1,13 +1,25 @@
 # AI_Tech_Stack_Monitor
 
-A Java 21 service for turning software releases into daily, evidence-backed project reviews. Make polls sources, calls Google's Gemini API and delivers HTML. Spring reads a pinned GitHub commit, parses supported manifests, validates the model's selections and records each project impact in MySQL. There are no repository write operations.
+A Java 21 service for daily software release reviews. GitHub Actions starts Spring and MySQL on a temporary runner, scans this public repository and queues the digest for Make. Make sends the HTML through Gmail at **08:00 Asia/Kolkata**. The scan only reads repository data.
+
+## Hosted daily workflow
+
+The [workflow](.github/workflows/monitor.yml) starts at 06:37 IST to leave time for GitHub queue delays. No public backend, PAT or always-on computer is required. [The runner](scripts/monitor.py) samples the latest stable release from each configured feed, checks supported dependencies against OSV, and asks Spring for verified evidence. Make receives a report only, with no API keys or signed context tokens in the body.
+
+- In Actions, select **Daily stack monitor → Run workflow** on main. **dry-run** scans without sending, **test** submits a labeled report from a clean database and **daily** restores and updates the production history. Test and dry-run never modify production history.
+- **initial-test** sends a labeled first digest and checkpoints those claims to avoid repeating them in the first daily report. **verify-history** checks the restored database without updating it or sending mail.
+- A daily scan with no new recommendations sends a short status email with no repeated alert cards. A missed GitHub run or late webhook can delay delivery. Check both Actions and Make history. [GitHub can suspend scheduled workflows after 60 days of public repository inactivity](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule).
+- OpenRouter is restricted to explicit free Google Gemini variants supporting structured output. No paid model or alternate model is permitted. If there is no eligible model or no repository secret named OPENROUTER_API_KEY, the report explicitly uses verified rules. No direct Google API credential is needed.
+- The workflow is for this public project only. The monitor-state artifact stores a MySQL backup of public scan data for 30 days and is readable by users with repository read access. Keep private data out of the hosted workflow. The webhook address, key and Gmail recipient are never included in the artifact.
+
+See the [Make delivery setup](docs/make-com-setup.md) for the two required Actions secrets, scenario mappings, test modes and recovery.
 
 ## Start locally
 
 Prerequisites are Docker with Compose v2, a GitHub fine-grained token and a shell. Java 21 and Maven 3.9 are needed only for a native build. The HTTP examples use Bash, curl and jq. On Windows run the examples in Git Bash with jq installed.
 
 1. In GitHub select only the repositories to monitor and grant **Contents read-only** and **Metadata read-only**. See [GitHub Contents](https://docs.github.com/en/rest/repos/contents) and [Code Search](https://docs.github.com/en/rest/search/search). A project needs a supported manifest at the selected branch. An empty or README-only repository has no verifiable dependencies.
-2. Copy `.env.example` to `.env`. Fill in DB_PASS, MYSQL_ROOT_PASSWORD, AGENT_API_KEY, CONTEXT_SIGNING_KEY and GITHUB_TOKEN. Generate four independent random values for the first four, for example with `openssl rand -hex 32` separately. The root password stays in the MySQL service. The signing key stays with the backend and must match across replicas. Rotating it invalidates pending contexts. The example DB_URL connects to the internal Compose service. Configure GEMINI_API_KEY only in the Make credential store. Never commit .env.
+2. Copy `.env.example` to `.env`. Fill in DB_PASS, MYSQL_ROOT_PASSWORD, AGENT_API_KEY, CONTEXT_SIGNING_KEY and GITHUB_TOKEN. Generate four independent random values for the first four, for example with `openssl rand -hex 32` separately. The root password stays in the MySQL service. The signing key stays with the backend and must match across replicas. Rotating it invalidates pending contexts. The example DB_URL connects to the internal Compose service. Never commit .env.
 3. Start the stack from this folder. The application waits for MySQL, applies [the Flyway migration](src/main/resources/db/migration/V1__init_tech_monitor.sql), and checks entity mappings at startup.
 
 ```bash
@@ -68,7 +80,7 @@ Valid lifecycle states after creation are ACKNOWLEDGED, IN_PROGRESS, APPLIED and
 
 ## Connect Make
 
-Follow [the full scenario guide](docs/make-com-setup.md). Use a reachable HTTPS endpoint with request size and rate limits, and restrict ingress to authorized clients. Make cannot call a local loopback address. Use a fixed review mailbox, protect scenario history and restrict access to the API key. The agent key authorizes access to all registered projects. Do not share a deployment between mutually untrusted users.
+Follow [the scenario guide](docs/make-com-setup.md). The hosted runner calls Spring over loopback and sends the report outbound to Make. It never exposes the Spring API. Use a fixed review mailbox and protect scenario history. For a separate self-hosted API, restrict access to trusted users. The agent key authorizes access to all registered projects.
 
 For end-to-end verification, run one supported project with one known older version, inspect its matched file and Gemini response, and confirm the first message in the approved mailbox. Check the delivery log and run the same input again. No second message should be sent. Use the following read-only query inside the MySQL container to review outcomes.
 

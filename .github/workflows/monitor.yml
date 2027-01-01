@@ -11,7 +11,7 @@ on:
         required: true
         type: choice
         default: test
-        options: [test, daily, dry-run]
+        options: [test, daily, dry-run, initial-test, verify-history]
 
 permissions:
   contents: read
@@ -60,7 +60,7 @@ jobs:
           done
           echo 'SELECT 1' | sql
           echo "DB_PASS=$MYSQL_PASSWORD" >> "$GITHUB_ENV"
-          if [[ "$MODE" != daily ]]; then exit 0; fi
+          if [[ "$MODE" == test || "$MODE" == dry-run ]]; then exit 0; fi
           prior=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=monitor-state&per_page=100" \
             --jq '[.artifacts[] | select(.workflow_run.head_branch == "main" and .workflow_run.head_repository_id == .workflow_run.repository_id)] | sort_by(.id) | last | .workflow_run.id // empty')
           if [[ -n "$prior" ]]; then
@@ -70,6 +70,7 @@ jobs:
             gzip -dc "$RUNNER_TEMP/history/history.sql.gz" | sql
             echo "Restored history from run $prior"
           else
+            if [[ "$MODE" == verify-history ]]; then echo "::error::No checkpoint found"; exit 1; fi
             echo "No earlier state found. Starting a new history."
           fi
       - name: Scan live sources and build the HTML digest
@@ -94,20 +95,20 @@ jobs:
           curl -fsS http://127.0.0.1:8080/actuator/health
           python3 scripts/monitor.py scan
       - name: Checkpoint daily claims before queueing email
-        if: env.MODE == 'daily'
+        if: env.MODE == 'daily' || env.MODE == 'initial-test'
         run: |
           set -eo pipefail
           docker exec monitor-db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" exec mysqldump --single-transaction --no-tablespaces --set-gtid-purged=OFF -u monitor tech_monitor' | gzip > target/history.sql.gz
           gzip -t target/history.sql.gz
       - uses: actions/upload-artifact@v4
-        if: env.MODE == 'daily'
+        if: env.MODE == 'daily' || env.MODE == 'initial-test'
         with:
           name: monitor-state
           path: target/history.sql.gz
           if-no-files-found: error
           retention-days: 30
       - name: Queue for Make
-        if: env.MODE != 'dry-run'
+        if: env.MODE != 'dry-run' && env.MODE != 'verify-history'
         env:
           MAKE_WEBHOOK_URL: ${{ secrets.MAKE_WEBHOOK_URL }}
           MAKE_WEBHOOK_KEY: ${{ secrets.MAKE_WEBHOOK_KEY }}
