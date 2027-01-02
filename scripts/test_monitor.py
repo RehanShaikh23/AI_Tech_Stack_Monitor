@@ -19,7 +19,7 @@ class MonitorTest(unittest.TestCase):
         self.action = "Compare the dependency tree before and after upgrading."
 
     def reply(self, model, **changes):
-        answer = dict(focus="MAINTENANCE", evidenceQuote="", reviewAction=self.action)
+        answer = dict(excerptId="MAINTENANCE", reviewAction=self.action, alternativeAction=self.action)
         answer.update(changes)
         return {"model": model, "usage": {"cost": 0},
                 "choices": [{"finish_reason": "stop", "message": {"content": json.dumps(answer)}}]}
@@ -73,7 +73,7 @@ class MonitorTest(unittest.TestCase):
     @patch("monitor.call")
     def test_try_next_free_model_for_rate_limit_or_ungrounded_response(self, call):
         for rejected in (monitor.Unavailable("HTTP 429"), self.reply("wrong-model"),
-                         self.reply(self.primary, evidenceQuote="invented"),
+                         self.reply(self.primary, excerptId="invented"),
                          self.reply(self.primary, reviewAction=None), self.reply(self.primary, file="fake")):
             call.side_effect = [rejected, self.reply(self.backup)]
             _, used = next(monitor.analyses(self.match, [self.primary, self.backup]))
@@ -90,11 +90,33 @@ class MonitorTest(unittest.TestCase):
     @patch("monitor.api")
     @patch("monitor.call")
     def test_rejected_action_retries_with_verified_context(self, call, api):
-        call.side_effect = [self.reply(self.primary, reviewAction="Check the invented file.java first."),
+        call.side_effect = [self.reply(self.primary, reviewAction="Check the invented file.java first.",
+                                       alternativeAction="Too short."),
                             self.reply(self.backup)]
         api.side_effect = [monitor.Unavailable("HTTP 422"), {"created": True}]
         self.assertEqual(monitor.save_review("/p", self.match, [self.primary, self.backup]), self.backup)
         self.assertEqual(api.call_args.args[1]["contextToken"], "private-token")
+
+    @patch.dict("os.environ", OPENROUTER_API_KEY="test")
+    @patch("monitor.api")
+    @patch("monitor.call")
+    def test_second_generated_instruction_reuses_one_free_completion(self, call, api):
+        call.return_value = self.reply(self.primary, reviewAction="Check the invented file.java first.")
+        api.side_effect = [monitor.Unavailable("HTTP 422"), {"created": True}]
+        self.assertEqual(monitor.save_review("/p", self.match, [self.primary]), self.primary)
+        self.assertEqual(api.call_args.args[1]["analysis"]["reviewAction"], self.action)
+        call.assert_called_once()
+
+    def test_model_can_only_select_exact_excerpts(self):
+        self.source["update"]["releaseNotes"] = "## Fixes\n* Fix a regression in startup.\nRelease metadata."
+        self.source["reasons"]["FIX"] = "Review startup."
+        source = monitor.prepare_evidence(self.source)
+        self.assertEqual(source["excerpts"], {"MAINTENANCE": "", "FIX_1": "* Fix a regression in startup."})
+        self.assertNotIn("releaseNotes", source["update"])
+        response = self.reply(self.primary, excerptId="FIX_1")
+        result = next(monitor.completion(response, self.primary, source))
+        self.assertEqual(result["focus"], "FIX")
+        self.assertEqual(result["evidenceQuote"], "* Fix a regression in startup.")
 
     def test_only_send_complete_ai_tests(self):
         report = dict(relevantCount=2, shouldSendEmail=True, htmlBody="AI recommendation " * 2)

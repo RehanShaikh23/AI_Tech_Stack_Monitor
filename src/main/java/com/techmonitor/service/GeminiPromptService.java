@@ -44,11 +44,15 @@ public class GeminiPromptService {
             build builds output results differences defaults configuration settings requirements compatibility
             support tests test testing unit integration regression smoke suite health checks failures errors
             warnings logs performance notes migration guide steps breaking impact fixes security issues
-            affected usage paths calls features code review rollback plan first locally carefully again""";
+            affected usage paths calls features code review rollback plan first locally carefully again
+            ensure confirm identify detect perform resolve resolved expected passes pass fails fail
+            changed unintended unexpected potential conflicts start starts correctly successful successfully
+            compatible is are has have no not still can be remains remain across while which how whether if
+            when functional functionality""";
 
     private static String vocabulary(String ecosystem) {
         String specific = switch (ecosystem) {
-            case "Maven" -> "maven parent pom effective managed transitive dependency tree trees plugins plugin overrides properties java spring boot compiler classpath packaging jar";
+            case "Maven" -> "maven parent pom effective managed transitive dependency tree trees plugins plugin overrides properties java spring boot compiler classpath packaging jar management inherited inheritance bom class classes api apis framework build lifecycle";
             case "Docker" -> "docker image images base tag tags variant variants registry container containers jdk jre java openjdk operating system packages platform architecture rebuild rebuilding entrypoint";
             case "npm" -> "npm node lockfile lock package packages manifest resolved direct transitive peer browser frontend bundle install installation react";
             default -> "";

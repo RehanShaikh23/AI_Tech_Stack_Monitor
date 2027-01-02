@@ -97,7 +97,7 @@ jobs:
             sleep 2
           done
           curl -fsS http://127.0.0.1:8080/actuator/health
-          python3 scripts/monitor.py scan
+          python3 -u scripts/monitor.py scan
       - name: Checkpoint daily claims before queueing email
         if: env.MODE == 'daily' || env.MODE == 'initial-test'
         run: |
