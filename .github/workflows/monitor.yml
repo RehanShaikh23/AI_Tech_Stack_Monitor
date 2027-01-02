@@ -2,8 +2,8 @@ name: Daily stack monitor
 
 on:
   schedule:
-    # 06:37 IST. Make holds the authenticated payload for its 08:00 IST run.
-    - cron: '7 1 * * *'
+    # 00:17 IST. Leave room for GitHub queue delays before Make runs at 08:00 IST.
+    - cron: '47 18 * * *'
   workflow_dispatch:
     inputs:
       mode:
@@ -40,7 +40,11 @@ jobs:
       - name: Build and check the runner
         run: |
           python3 -m unittest discover -s scripts
-          mvn -B -ntp -DskipTests package
+          if [[ "$MODE" == test || "$MODE" == dry-run ]]; then
+            mvn -B -ntp verify
+          else
+            mvn -B -ntp -DskipTests package
+          fi
       - name: Start isolated MySQL and restore the previous public scan
         env:
           GH_TOKEN: ${{ github.token }}

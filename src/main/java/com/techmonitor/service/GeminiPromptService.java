@@ -33,6 +33,29 @@ public class GeminiPromptService {
             Focus.FIX, "Check whether the documented fix addresses behavior this project relies on.",
             Focus.MAINTENANCE, "Compare this pinned version with the new release before planning an upgrade.");
 
+    // Constrain generated advice to review instructions. Paths, versions and patches stay server-owned.
+    private static final String COMMON = """
+            compare review run check test inspect verify build rebuild validate repeat
+            a an the and or then in on of for from to against after before between during with without
+            this these that both each same any all using it its their your by under through as
+            current target proposed new old previous existing updated candidate pinned release version versions
+            change changes upgrade upgrading update updating rollout deployment staging environment isolated
+            application service project package dependency dependencies runtime behavior behaviour startup
+            build builds output results differences defaults configuration settings requirements compatibility
+            support tests test testing unit integration regression smoke suite health checks failures errors
+            warnings logs performance notes migration guide steps breaking impact fixes security issues
+            affected usage paths calls features code review rollback plan first locally carefully again""";
+
+    private static String vocabulary(String ecosystem) {
+        String specific = switch (ecosystem) {
+            case "Maven" -> "maven parent pom effective managed transitive dependency tree trees plugins plugin overrides properties java spring boot compiler classpath packaging jar";
+            case "Docker" -> "docker image images base tag tags variant variants registry container containers jdk jre java openjdk operating system packages platform architecture rebuild rebuilding entrypoint";
+            case "npm" -> "npm node lockfile lock package packages manifest resolved direct transitive peer browser frontend bundle install installation react";
+            default -> "";
+        };
+        return (COMMON + " " + specific).replaceAll("\\s+", " ").trim();
+    }
+
     public Match prepare(Evidence evidence, List<Snippet> sources) {
         var dependency = evidence.dependency();
         try {
@@ -40,7 +63,7 @@ public class GeminiPromptService {
             var encoder = Base64.getUrlEncoder().withoutPadding();
             String token = encoder.encodeToString(payload) + "." + encoder.encodeToString(sign(payload));
             String input = mapper.writeValueAsString(Map.of("update", evidence.update(), "dependency", dependency,
-                    "sourceSnippets", sources, "reasons", REASONS));
+                    "sourceSnippets", sources, "reasons", REASONS, "reviewVocabulary", vocabulary(dependency.ecosystem())));
             var schema = Map.of("type", "object", "properties", Map.of(
                     "focus", Map.of("type", "string", "enum", Focus.values()),
                     "evidenceQuote", Map.of("type", "string"),
@@ -91,6 +114,13 @@ public class GeminiPromptService {
             case MAINTENANCE -> quote.isEmpty();
         };
         if (!supported) throw invalid();
+        if (answer.reviewAction() != null) {
+            String action = answer.reviewAction();
+            if (!action.matches("(Compare|Review|Run|Check|Test|Inspect|Verify|Build|Rebuild|Validate|Repeat) [a-zA-Z ,]+\\."))
+                throw invalid();
+            var allowed = new HashSet<>(Arrays.asList(vocabulary(evidence.dependency().ecosystem()).split(" ")));
+            if (!allowed.containsAll(Arrays.asList(action.toLowerCase(Locale.ROOT).split("[ ,.]+")))) throw invalid();
+        }
         return evidence;
     }
 

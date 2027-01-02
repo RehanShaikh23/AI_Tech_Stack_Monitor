@@ -49,7 +49,8 @@ public class RecommendationService {
             case "Docker" -> "Verify that the proposed tag exists and preserves the required image variant. Rebuild the image.";
             default -> "Review shared Maven properties and parent overrides. Test the proposed edit and inspect the dependency tree.";
         };
-        String reason = answer.reasonSummary() + (answer.evidenceQuote().isBlank() ? ""
+        String reason = (answer.reviewAction() == null ? answer.reasonSummary() : "AI recommendation — " + answer.reviewAction())
+                + (answer.evidenceQuote().isBlank() ? ""
                 : "\nRelease note excerpt — “" + answer.evidenceQuote() + "”");
         var row = Recommendation.builder().project(project).release(release).priority(priority)
                 .status(RecommendationStatus.NEW).currentVersion(d.currentVersion())

@@ -4,15 +4,15 @@ A Java 21 service for daily software release reviews. GitHub Actions starts Spri
 
 ## Hosted daily workflow
 
-The [workflow](.github/workflows/monitor.yml) starts at 06:37 IST to leave time for GitHub queue delays. No public backend, PAT or always-on computer is required. [The runner](scripts/monitor.py) samples the latest stable release from each configured feed, checks supported dependencies against OSV, and asks Spring for verified evidence. Make receives a report only, with no API keys or signed context tokens in the body.
+The [workflow](.github/workflows/monitor.yml) is scheduled for 00:17 IST to leave time for GitHub queue delays. No public backend, PAT or always-on computer is required. [The runner](scripts/monitor.py) samples the latest stable release from each configured feed, checks supported dependencies against OSV, and asks Spring for verified evidence. Make receives a report only, with no API keys or signed context tokens in the body.
 
 - In Actions, select **Daily stack monitor → Run workflow** on main. **dry-run** scans without sending, **test** submits a labeled report from a clean database and **daily** restores and updates the production history. Test and dry-run never modify production history.
 - **initial-test** sends a labeled first digest and checkpoints those claims to avoid repeating them in the first daily report. **verify-history** checks the restored database without updating it or sending mail.
 - A daily scan with no new recommendations sends a short status email with no repeated alert cards. A missed GitHub run or late webhook can delay delivery. Check both Actions and Make history. [GitHub can suspend scheduled workflows after 60 days of public repository inactivity](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule).
-- OpenRouter is restricted to explicit free Google Gemini variants supporting structured output. No paid model or alternate model is permitted. If there is no eligible model or no repository secret named OPENROUTER_API_KEY, the report explicitly uses verified rules. No direct Google API credential is needed.
+- Set `OPENROUTER_API_KEY` in Actions secrets. The runner prefers [GLM-5.3 (free)](https://openrouter.ai/z-ai/glm-5.3:free) for software analysis. It checks the live catalog and can retry another approved free variant. Every request has zero price ceilings. Daily reports label any rule-based fallback. Isolated tests require at least one recommendation and verified AI text on every card.
 - The workflow is for this public project only. The monitor-state artifact stores a MySQL backup of public scan data for 30 days and is readable by users with repository read access. Keep private data out of the hosted workflow. The webhook address, key and Gmail recipient are never included in the artifact.
 
-See the [Make delivery setup](docs/make-com-setup.md) for the two required Actions secrets, scenario mappings, test modes and recovery.
+See the [Make delivery setup](docs/make-com-setup.md) for the three Actions secrets, scenario mappings, test modes and recovery.
 
 ## Start locally
 
@@ -34,7 +34,7 @@ To run natively, supply DB_URL, DB_USER, DB_PASS, AGENT_API_KEY, CONTEXT_SIGNING
 
 ## Exercise the API
 
-Use an isolated database for this walkthrough. Choose a repository accessible to the token with a committed package.json containing an exact older React version, for example `{"dependencies":{"react":"18.3.1"}}`. A lockfile with the installed version also works. The example uses a historical release as input. No email or Gemini call is made in this walkthrough.
+Use an isolated database for this walkthrough. Choose a repository accessible to the token with a committed package.json containing an exact older React version, for example `{"dependencies":{"react":"18.3.1"}}`. A lockfile with the installed version also works. The example uses a historical release as input. No email or model call is made in this walkthrough.
 
 ```bash
 set -euo pipefail
@@ -82,7 +82,7 @@ Valid lifecycle states after creation are ACKNOWLEDGED, IN_PROGRESS, APPLIED and
 
 Follow [the scenario guide](docs/make-com-setup.md). The hosted runner calls Spring over loopback and sends the report outbound to Make. It never exposes the Spring API. Use a fixed review mailbox and protect scenario history. For a separate self-hosted API, restrict access to trusted users. The agent key authorizes access to all registered projects.
 
-For end-to-end verification, run one supported project with one known older version, inspect its matched file and Gemini response, and confirm the first message in the approved mailbox. Check the delivery log and run the same input again. No second message should be sent. Use the following read-only query inside the MySQL container to review outcomes.
+For end-to-end verification, run one supported project with one known older version, inspect its matched file and verified OpenRouter recommendation, and confirm the first message in the approved mailbox. Check the delivery log and run the same input again. No second message should be sent. Use the following read-only query inside the MySQL container to review outcomes.
 
 ```bash
 docker compose exec mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" tech_monitor -e "SELECT id,project_id,report_date,total_updates_found,relevant_recommendations,email_sent FROM report_logs ORDER BY id DESC LIMIT 20"'
@@ -94,7 +94,7 @@ docker compose exec mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_US
 - Every completed context check increments the project's distinct release count for the Indian calendar day, including irrelevant results. The count excludes global filter hits that were never scanned. GET daily-report has side effects by contract. Do not prefetch or cache it. is_emailed records reservation, while report_logs.email_sent records the delivery acknowledgement. Investigate nonempty unconfirmed snapshots before retrying a message.
 - Only GitHub HTTPS GETs are performed. Files come from the tree of a single commit, with optional verified import lines from [code search](https://docs.github.com/en/rest/search/search). Search permissions or indexing can limit supplemental evidence. A failed manifest fetch never means the project is unaffected. Manifest size is capped at 4,000,000 bytes and the default file count is 40. A truncated tree fails the scan. Timeouts, attempt limits and the manifest limit are configurable in [.env.example](.env.example).
 - Maven analysis covers explicit parent, dependency and plugin versions and properties defined in the same POM. It does not execute builds or resolve remote BOMs. npm ranges alone are insufficient. Lockfile v1–v3 and pinned declarations are supported. Dockerfile analysis reads FROM tags, not deployed digests. An image tag is a declared reference, not proof of which patch a running container contains. Review image variants and regenerate package locks with the package manager. Treat all suggested edits as candidates. Check compatibility and image availability before deployment.
-- Gemini selects a constrained explanation and a literal release-note excerpt. The backend rejects unknown fields, unsupported excerpts and mismatched signed contexts. It computes versions, locations, code changes and migration instructions itself. Input feed facts are trusted only to the extent of the configured source. No claim of compatibility or independent vulnerability confirmation is made.
+- OpenRouter generates an ecosystem-specific review step and selects a supporting excerpt when the release notes allow it. Spring restricts that step to a review vocabulary and checks quoted text against the signed release. The backend rejects unknown fields, unsupported excerpts and mismatched signed contexts. It computes versions, locations, code changes and migration instructions itself. Input feed facts are trusted only to the extent of the configured source. No claim of compatibility or independent vulnerability confirmation is made.
 - Use verified TLS for remote MySQL connections, restrict database permissions to the application schema, encrypt backups and define retention for stored snippets and email snapshots. The Compose JDBC settings are intended for local testing. Spring Boot 3.5.16 honors the requested 3.x constraint. [Open-source maintenance for this line has ended](https://spring.io/blog/2026/06/25/spring-boot-3-5-16-available-now/). Arrange supported patches before production deployment or plan an upgrade to a supported line.
 
 ## Verify the build

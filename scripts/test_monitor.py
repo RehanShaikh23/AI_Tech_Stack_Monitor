@@ -6,40 +6,103 @@ import monitor
 
 class MonitorTest(unittest.TestCase):
     def setUp(self):
-        self.free = dict(id="google/gemini-example:free", supported_parameters=["structured_outputs"],
-                         pricing=dict(prompt="0", completion="0", request="0"))
-        self.prompt = {"generationConfig": {"responseJsonSchema": {"type": "object"}},
-                       "systemInstruction": {"parts": [{"text": "rules"}]},
-                       "contents": [{"parts": [{"text": json.dumps({
-                           "reasons": {"MAINTENANCE": "Review the version."}, "update": {"releaseNotes": ""}
-                       })}]}]}
+        # Keep simulated provider warnings out of the live Actions annotations.
+        self.enterContext(patch("builtins.print"))
+        self.primary, self.backup = monitor.PREFERRED_MODELS[:2]
+        self.free = dict(id=self.primary, supported_parameters=["structured_outputs"],
+                         pricing=dict(prompt="0", completion="0"))
+        self.source = {"reasons": {"MAINTENANCE": "Review the version."},
+                       "reviewVocabulary": "compare the dependency tree before and after upgrading",
+                       "update": {"releaseNotes": ""}}
+        self.match = {"contextToken": "private-token",
+                      "geminiRequest": {"contents": [{"parts": [{"text": json.dumps(self.source)}]}]}}
+        self.action = "Compare the dependency tree before and after upgrading."
 
-    def test_no_paid_model_or_alternative(self):
-        paid = dict(self.free, pricing=dict(prompt="0", completion="0.001", request="0"))
-        for row in [paid, dict(self.free, id="google/gemini-3.5-flash"),
-                    dict(self.free, id="google/gemma-4:free"), dict(self.free, pricing={}),
-                    dict(self.free, supported_parameters=[])]:
-            self.assertIsNone(monitor.free_gemini([row]))
-        self.assertEqual(self.free["id"], monitor.free_gemini([self.free]))
-        with self.assertRaises(ValueError):
-            monitor.openrouter_body("google/gemini-3.5-flash", self.prompt)
+    def reply(self, model, **changes):
+        answer = dict(focus="MAINTENANCE", evidenceQuote="", reviewAction=self.action)
+        answer.update(changes)
+        return {"model": model, "usage": {"cost": 0},
+                "choices": [{"finish_reason": "stop", "message": {"content": json.dumps(answer)}}]}
 
+    def test_free_model_order_is_independent_of_catalog_order_and_request_can_be_omitted(self):
+        second = dict(self.free, id=self.backup, pricing=dict(prompt="0.00", completion="0", request="0"))
+        self.assertEqual([self.primary, self.backup], monitor.free_models([second, self.free, self.free]))
+        self.assertEqual([self.backup], monitor.free_models([second]))
+
+    def test_no_unverified_models_or_charges(self):
+        for field in ("completion", "prompt", "request", "internal_reasoning"):
+            price = {**self.free["pricing"], field: "0.001"}
+            self.assertEqual([], monitor.free_models([dict(self.free, pricing=price)]))
+        for row in [dict(self.free, pricing={}), dict(self.free, pricing={"prompt": 0}),
+                    dict(self.free, pricing=None), dict(self.free, supported_parameters=[])]:
+            self.assertEqual([], monitor.free_models([row]))
+        for slug in (self.primary.removesuffix(":free"), "google/gemini-example:free", "openrouter/free"):
+            self.assertEqual([], monitor.free_models([dict(self.free, id=slug)]))
+            with self.assertRaises(ValueError):
+                monitor.openrouter_body(slug, self.source)
+
+    @patch.dict("os.environ", OPENROUTER_API_KEY="")
     @patch("monitor.call")
-    def test_no_model_means_no_completion_request(self, call):
-        answer, used = monitor.analyze({"geminiRequest": self.prompt}, None)
-        self.assertFalse(used)
-        self.assertEqual(answer["focus"], "MAINTENANCE")
+    def test_missing_credential_or_empty_catalog_uses_only_rules(self, call):
+        for models in ([], [self.primary]):
+            answer, used = next(monitor.analyses(self.match, models))
+            self.assertIsNone(used)
+            self.assertNotIn("reviewAction", answer)
+        with patch.dict("os.environ", OPENROUTER_API_KEY="test"):
+            self.assertIsNone(next(monitor.analyses(self.match, []))[1])
         call.assert_not_called()
 
     @patch.dict("os.environ", OPENROUTER_API_KEY="test")
     @patch("monitor.call")
-    def test_compatible_chat_and_strict_price_ceiling(self, call):
-        analysis = dict(focus="MAINTENANCE", reasonSummary="Review the version.", evidenceQuote="")
-        call.return_value = {"choices": [{"finish_reason": "stop", "message": {"content": json.dumps(analysis)}}]}
-        self.assertEqual(monitor.analyze({"geminiRequest": self.prompt}, self.free["id"]), (analysis, True))
+    def test_generated_action_strict_schema_and_price_ceiling(self, call):
+        call.return_value = self.reply(self.primary)
+        analysis, used = next(monitor.analyses(self.match, [self.primary]))
+        self.assertEqual(used, self.primary)
+        self.assertEqual(analysis["reviewAction"], self.action)
+        self.assertEqual(analysis["reasonSummary"], "Review the version.")
         url, body, _ = call.call_args.args
         self.assertEqual(url, monitor.CHAT)
         self.assertTrue(body["response_format"]["json_schema"]["strict"])
         self.assertFalse(body["provider"]["allow_fallbacks"])
-        self.assertEqual(set(body["provider"]["max_price"].values()), {0})
+        self.assertTrue(body["provider"]["require_parameters"])
+        self.assertEqual(body["provider"]["max_price"], {"prompt": 0, "completion": 0, "request": 0})
+        self.assertNotIn("private-token", json.dumps(body))
         self.assertNotIn("contextToken", json.dumps(body))
+
+    @patch.dict("os.environ", OPENROUTER_API_KEY="test")
+    @patch("monitor.call")
+    def test_try_next_free_model_for_rate_limit_or_ungrounded_response(self, call):
+        for rejected in (monitor.Unavailable("HTTP 429"), self.reply("wrong-model"),
+                         self.reply(self.primary, evidenceQuote="invented"),
+                         self.reply(self.primary, reviewAction=None), self.reply(self.primary, file="fake")):
+            call.side_effect = [rejected, self.reply(self.backup)]
+            _, used = next(monitor.analyses(self.match, [self.primary, self.backup]))
+            self.assertEqual(used, self.backup)
+
+    @patch.dict("os.environ", OPENROUTER_API_KEY="test")
+    @patch("monitor.call")
+    def test_cost_anomaly_stops_retries(self, call):
+        call.return_value = dict(self.reply(self.primary), usage={"cost": 1})
+        self.assertIsNone(next(monitor.analyses(self.match, [self.primary, self.backup]))[1])
+        call.assert_called_once()
+
+    @patch.dict("os.environ", OPENROUTER_API_KEY="test")
+    @patch("monitor.api")
+    @patch("monitor.call")
+    def test_rejected_action_retries_with_verified_context(self, call, api):
+        call.side_effect = [self.reply(self.primary, reviewAction="Check the invented file.java first."),
+                            self.reply(self.backup)]
+        api.side_effect = [monitor.Unavailable("HTTP 422"), {"created": True}]
+        self.assertEqual(monitor.save_review("/p", self.match, [self.primary, self.backup]), self.backup)
+        self.assertEqual(api.call_args.args[1]["contextToken"], "private-token")
+
+    def test_only_send_complete_ai_tests(self):
+        report = dict(relevantCount=2, shouldSendEmail=True, htmlBody="AI recommendation " * 2)
+        for mode in ("test", "initial-test", "dry-run"):
+            monitor.require_ai_test(mode, report, 2)
+            for count in (0, 1):
+                with self.assertRaises(monitor.Unavailable):
+                    monitor.require_ai_test(mode, report, count)
+            with self.assertRaises(monitor.Unavailable):
+                monitor.require_ai_test(mode, dict(report, htmlBody="unverified"), 2)
+        monitor.require_ai_test("daily", report, 0)

@@ -87,10 +87,13 @@ class MonitorIntegrationTest {
         assertThat(match.at("/geminiRequest/generationConfig/responseMimeType").asText()).isEqualTo("application/json");
         String input = """
                 {"contextToken":"%s","analysis":{"focus":"FIX","evidenceQuote":"Fix a bug",
-                "reasonSummary":"Check whether the documented fix addresses behavior this project relies on."}}"""
+                "reasonSummary":"Check whether the documented fix addresses behavior this project relies on.",
+                "reviewAction":"Compare the resolved package versions before and after the update."}}"""
                 .formatted(match.get("contextToken").asText());
         String path = base + "/recommendations";
         send(path, input.replace("Fix a bug", "Fake fix")).andExpect(status().isUnprocessableEntity());
+        send(path, input.replace("the resolved package versions", "unknown/path.java")).andExpect(status().isUnprocessableEntity());
+        send(path, input.replace("the resolved package versions", "invented identifiers")).andExpect(status().isUnprocessableEntity());
         send(path, input.replace("contextToken\":\"", "contextToken\":\"x")).andExpect(status().isUnprocessableEntity());
         send(path, input.replace("FIX\"", "FIX\",\"filePath\":\"invented\"")).andExpect(status().isBadRequest());
         var first = body(send(path, input).andExpect(status().isOk()).andExpect(jsonPath("$.created").value(true)));
@@ -111,7 +114,8 @@ class MonitorIntegrationTest {
                 var digest = json.readTree(response.getContentAsByteArray());
                 if (!digest.get("shouldSendEmail").asBoolean()) continue;
                 sent++;
-                assertThat(digest.get("htmlBody").asText()).contains("18.3.1", "19.0.0", "2 updates checked");
+                assertThat(digest.get("htmlBody").asText()).contains("18.3.1", "19.0.0", "2 updates checked",
+                        "AI recommendation", "Compare the resolved package versions before and after the update.");
                 long logId = Long.parseLong(response.getHeader("X-Report-Id"));
                 assertThat(logs.findById(logId).orElseThrow().isEmailSent()).isFalse();
                 mvc.perform(post(base + "/reports/" + logId + "/delivered").header(HEADER, KEY))

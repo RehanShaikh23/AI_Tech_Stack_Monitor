@@ -67,7 +67,8 @@ public final class Api {
 
     public enum Focus { SECURITY, MIGRATION, FIX, MAINTENANCE }
     public record Analysis(@NotNull Focus focus, @NotNull @Size(max = 350) String evidenceQuote,
-                           @NotBlank @Size(max = 250) String reasonSummary) {}
+                           @NotBlank @Size(max = 250) String reasonSummary,
+                           @Size(min = 20, max = 220) String reviewAction) {}
     public record Submission(@NotBlank @Size(max = 350000) String contextToken,
                              @NotNull @Valid Analysis analysis) {}
     public record Result(long id, RecommendationStatus status, boolean created) {}
