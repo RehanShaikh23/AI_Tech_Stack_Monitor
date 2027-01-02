@@ -30,6 +30,32 @@ class ReportBuilderServiceTest {
     }
 
     @Test void noEmailForEmptyBatch() {
-        assertThat(builder.render("Project", LocalDate.now(), 0, List.of()).shouldSendEmail()).isFalse();
+        var report = builder.render("Project", LocalDate.of(2027, 1, 2), 9, List.of());
+        assertThat(report.shouldSendEmail()).isFalse();
+        assertThat(report.relevantCount()).isZero();
+        assertThat(report.htmlBody()).contains("Daily stack review", "2 Jan 2027", "9 updates checked",
+                "No new recommendations.", "<!--scan-warnings-->", "<!--analysis-details-->")
+                .doesNotContain("AI recommendation", "Migration steps", "{{");
+    }
+
+    @Test void linksToTheReviewedCommitAndPreservesLiteralTemplateSyntaxInEvidence() {
+        String sha = "a123456789".repeat(4);
+        var row = Recommendation.builder().priority(Priority.HIGH)
+                .release(DiscoveredUpdate.builder().technology("spring boot").sourceUrl("https://example.org").build())
+                .project(MonitoredProject.builder().githubOwner("team").githubRepo("app").build())
+                .filePath("my app/pom #1.xml").codeLocation("L8 @ " + sha)
+                .currentVersion("3.5.16").recommendedVersion("4.2.1")
+                .existingSnippet("<tag>{{source}} $1</tag>").suggestedSnippet("<tag>new</tag>")
+                .reasonSummary("AI recommendation — Run the integration checks.\nRelease note excerpt — <img onerror=x> "
+                        + "[#42](https://github.com/org/app/issues/42) [#33](https://github.com/org/app/issues/32)")
+                .expectedBenefits("Check performance").risksAndBreakingChanges("Review defaults")
+                .migrationSteps("Build\nTest").build();
+        var report = builder.render("Project", LocalDate.of(2027, 1, 2), 1, List.of(row));
+        assertThat(report.subject()).isEqualTo("Project | Stack review | 2027-01-02 (1)");
+        assertThat(report.htmlBody()).contains("https://github.com/team/app/blob/" + sha + "/my%20app/pom%20%231.xml#L8",
+                        "1 update checked", "Spring Boot", "AI recommendation", "Run the integration checks.",
+                        "&lt;img onerror=x&gt;", "&lt;tag&gt;{{source}} $1&lt;/tag&gt;", "L8 @ " + sha)
+                .contains("href=\"https://github.com/org/app/issues/42\">#42</a>")
+                .doesNotContain("<img onerror", "Review note", "href=\"https://github.com/org/app/issues/32\"");
     }
 }

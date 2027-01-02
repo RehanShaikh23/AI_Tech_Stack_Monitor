@@ -128,3 +128,24 @@ class MonitorTest(unittest.TestCase):
             with self.assertRaises(monitor.Unavailable):
                 monitor.require_ai_test(mode, dict(report, htmlBody="unverified"), 2)
         monitor.require_ai_test("daily", report, 0)
+
+    def test_uses_the_branded_empty_layout_and_surfaces_partial_coverage(self):
+        report = dict(relevantCount=0, shouldSendEmail=False, htmlBody=(
+            "<body>No new recommendations.<!--scan-warnings--><!--analysis-details--></body>"))
+        result = monitor.finish_report(report, "repo", "2027-01-03", 9, 7, [], ["OSV <offline>"], "daily")
+        self.assertEqual(result["subject"], "repo | Daily scan | 2027-01-03")
+        self.assertIn("No new recommendations.", result["htmlBody"])
+        self.assertIn("OSV &lt;offline&gt;", result["htmlBody"])
+        self.assertNotIn("AI review", result["htmlBody"])
+        self.assertNotIn("<!--", result["htmlBody"])
+
+    def test_model_attribution_and_rules_stay_in_the_email(self):
+        report = dict(relevantCount=3, shouldSendEmail=True, subject="repo | Stack review",
+                      htmlBody="<body><!--scan-warnings--><!--analysis-details--></body>")
+        result = monitor.finish_report(report, "repo", "2027-01-03", 9, 7, [self.primary] * 2, [], "daily")
+        self.assertEqual(result["aiAnalyses"], 2)
+        self.assertEqual(result["aiModels"], [self.primary])
+        self.assertIn("2 AI reviews via OpenRouter", result["htmlBody"])
+        self.assertIn("1 rule-based review", result["htmlBody"])
+        self.assertEqual(result["htmlBody"].count(self.primary), 1)
+        self.assertNotIn("Incomplete checks", result["htmlBody"])

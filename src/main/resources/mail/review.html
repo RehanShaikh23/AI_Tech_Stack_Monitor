@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>{{project}} | Daily stack review | {{date}}</title>
+  <style>
+    @media screen and (max-width:520px) {
+      .outer {padding:12px 8px!important}
+      .pad {padding-left:18px!important;padding-right:18px!important}
+      .art {width:28%!important;padding-right:4px!important}
+      .headline {padding:23px 0 23px 18px!important}
+      .title {font-size:26px!important;line-height:32px!important;letter-spacing:-1px!important}
+      .repo {font-size:12px!important}
+      .metric {font-size:12px!important}
+      .metric b {font-size:24px!important}
+      .tech {font-size:21px!important}
+      .code {font-size:12px!important}
+    }
+    @media screen and (max-width:350px) {
+      .title {font-size:23px!important;line-height:28px!important}
+      .metric {font-size:11px!important}
+    }
+  </style>
+  <style>
+    @media (prefers-color-scheme:dark) {
+      .canvas {background-color:#10111a!important}
+      .paper {background-color:#1c1e2b!important;color:#e4e6f0!important;border-color:#35384c!important}
+      .ink {color:#f6f6fc!important}
+      .muted,.metric {color:#b9bed2!important}
+      .rule,.metric {border-color:#393c4d!important}
+      .hint {background-color:#292547!important;color:#f0edff!important}
+      .accent,.link {color:#bdb3ff!important}
+      .code {background-color:#131521!important;color:#e2e6f1!important}
+      .added {background-color:#102f2a!important;color:#acedd7!important}
+    }
+  </style>
+</head>
+<body class="canvas" style="margin:0;padding:0;background-color:#f2f4f9;color:#273044;font-family:Arial,Helvetica,sans-serif">
+<div style="display:none;max-height:0;overflow:hidden;font-size:1px;line-height:1px;color:transparent">{{preview}}</div>
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" class="canvas" style="background-color:#f2f4f9;table-layout:fixed">
+<tr><td class="outer" align="center" style="padding:28px 14px">
+  <!--[if mso]><table role="presentation" width="660" align="center"><tr><td><![endif]-->
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:660px;table-layout:fixed;text-align:left;word-wrap:break-word;font:15px/23px Arial,Helvetica,sans-serif">
+    <tr><td class="pad" style="padding:0 4px 18px">
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"><tr>
+        <td width="33" style="vertical-align:middle">
+          <div aria-hidden="true" style="width:26px;background-color:#6044db;border-radius:7px;color:#ffffff;text-align:center;font:bold 13px/27px Consolas,monospace">&lt;/&gt;</div>
+        </td>
+        <td class="ink" style="color:#171a32;font:bold 17px/22px Arial,sans-serif;letter-spacing:-0.5px">Stack Monitor</td>
+        <td align="right" class="muted" style="color:#606980;font:13px/19px Arial,sans-serif">{{date}}</td>
+      </tr></table>
+    </td></tr>
+    <tr><td bgcolor="#181931" style="background-color:#181931;border-radius:17px 17px 0 0">
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="table-layout:fixed"><tr>
+        <td class="headline" style="padding:28px 0 29px 30px;vertical-align:middle">
+          <div style="color:#c1b7ff;font:bold 11px/16px Arial,sans-serif;letter-spacing:2px">DEPENDENCIES</div>
+          <h1 class="title" style="color:#ffffff;font:bold 36px/43px Arial,sans-serif;letter-spacing:-1.4px;margin:7px 0 10px">Daily stack review</h1>
+          <div class="repo" style="color:#d0d3e9;font:14px/21px Consolas,'Courier New',monospace;word-break:break-all">{{project}}</div>
+        </td>
+        <td class="art" align="center" width="34%" style="padding:6px 10px 6px 0">
+          <img width="213" alt="" src="https://raw.githubusercontent.com/RehanShaikh23/AI_Tech_Stack_Monitor/main/docs/assets/stack-layers.png" style="display:block;width:100%;max-width:213px;height:auto;border:0">
+        </td>
+      </tr></table>
+    </td></tr>
+    <tr><td class="paper" style="background-color:#ffffff;border:1px solid #e0e3ee;border-top:0;border-radius:0 0 17px 17px;color:#39425a">
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="table-layout:fixed">
+        <tr><td align="center" style="padding:23px 0 21px">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="table-layout:fixed;text-align:center;color:#555f77;font:13px/18px Arial,sans-serif"><tr>
+            <td class="metric" valign="top"><b class="ink" style="color:#181c34;font:bold 28px/35px Arial,sans-serif">{{checked}}</b><br>Updates checked</td>
+            <td class="metric" valign="top" style="border-left:1px solid #e1e5ef;border-right:1px solid #e1e5ef"><b class="accent" style="color:#5b40d5;font:bold 28px/35px Arial,sans-serif">{{count}}</b><br>To review</td>
+            <td class="metric" valign="top"><b class="ink" style="color:#181c34;font:bold 28px/35px Arial,sans-serif">{{urgent}}</b><br>High or critical</td>
+          </tr></table>
+        </td></tr>
+        <tr><td class="pad" style="padding:0 28px 22px">
+          <div class="rule" style="border-top:1px solid #e7e9f1;padding-top:18px;font:15px/23px Arial,sans-serif">
+            <strong class="ink" style="color:#181c34">{{lead}}</strong> {{summary}}
+          </div>
+          <!--scan-warnings-->
+        </td></tr>
+      </table>
+    </td></tr>
+    {{cards}}
+    <tr><td align="center" class="muted" style="padding:21px 12px 6px;color:#626b81;font:13px/20px Arial,sans-serif">
+      <!--analysis-details-->
+      <div style="font-size:12px;line-height:20px">Stack Monitor &nbsp;&middot;&nbsp; {{date}} &nbsp;&middot;&nbsp; IST</div>
+    </td></tr>
+  </table>
+  <!--[if mso]></td></tr></table><![endif]-->
+</td></tr></table>
+</body></html>

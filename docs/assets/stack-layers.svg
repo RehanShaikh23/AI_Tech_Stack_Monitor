@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 276 196" width="828" height="588" fill="none">
+  <defs>
+    <radialGradient id="aura">
+      <stop stop-color="#7348fc" stop-opacity=".52"/>
+      <stop offset="1" stop-color="#4b35bb" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="face" x2=".8" y2="1">
+      <stop stop-color="#f0eaff"/>
+      <stop offset=".46" stop-color="#b5a8ff"/>
+      <stop offset="1" stop-color="#7861ff"/>
+    </linearGradient>
+    <linearGradient id="edge">
+      <stop stop-color="#7057ff"/>
+      <stop offset=".46" stop-color="#aa9aff"/>
+      <stop offset=".5" stop-color="#d1c6ff"/>
+      <stop offset=".54" stop-color="#654def"/>
+      <stop offset="1" stop-color="#372695"/>
+    </linearGradient>
+    <linearGradient id="glass" x2="1" y2="1">
+      <stop stop-color="#8982ff" stop-opacity=".45"/>
+      <stop offset=".68" stop-color="#3e2aa7" stop-opacity=".9"/>
+      <stop offset="1" stop-color="#8065ff" stop-opacity=".95"/>
+    </linearGradient>
+    <path id="slab" d="M-69 -5 -10 -36 Q0 -41 10 -36 L69 -5 Q78 0 69 5 L10 36 Q0 41 -10 36 L-69 5 Q-78 0 -69 -5Z"/>
+    <path id="side" d="M-73.5 0V9Q-73.5 12 -69 14L-10 45Q0 50 10 45L69 14Q73.5 12 73.5 9V0L0 36Z"/>
+    <pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#a7a7f7" opacity=".36"/>
+    </pattern>
+    <radialGradient id="fade">
+      <stop offset=".55" stop-color="white"/>
+      <stop offset="1" stop-color="white" stop-opacity="0"/>
+    </radialGradient>
+    <mask id="boundary"><ellipse cx="140" cy="98" rx="138" ry="97" fill="url(#fade)"/></mask>
+  </defs>
+  <ellipse cx="142" cy="99" rx="133" ry="98" fill="url(#aura)"/>
+  <path fill="url(#dots)" mask="url(#boundary)" d="M0 0H276V196H0Z"/>
+  <g stroke="#9990ff" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">
+    <path opacity=".48" d="m30 69 50 26M40 145l44-23M225 43l-34 18M245 125l-48-25"/>
+    <path opacity=".55" stroke-dasharray="2 4" d="M68 59v71m147-71v71M142 15v172"/>
+    <path opacity=".55" d="m34 124 28-15m159-31 25-13M85 37l-16-8m134 121 23 12"/>
+    <g fill="#231d50">
+      <circle cx="30" cy="69" r="3"/><circle cx="225" cy="43" r="3"/>
+      <circle cx="245" cy="125" r="3"/><circle cx="40" cy="145" r="3"/>
+    </g>
+    <g transform="translate(142 126)">
+      <use href="#side" fill="url(#edge)" opacity=".52"/>
+      <use href="#slab" fill="url(#glass)"/>
+      <use href="#slab" transform="scale(.86)" stroke-dasharray="2 4" opacity=".7"/>
+    </g>
+    <g transform="translate(142 93)">
+      <use href="#side" fill="url(#edge)"/>
+      <use href="#slab" fill="url(#glass)" stroke="#c9bdff"/>
+      <use href="#slab" transform="scale(.86)" opacity=".54"/>
+    </g>
+    <g transform="translate(142 60)" stroke="#e2dbff">
+      <use href="#side" fill="url(#edge)"/>
+      <use href="#slab" fill="url(#face)"/>
+      <path d="m-21-8-15 8 15 8M21-8l15 8-15 8M9-13-9 13" stroke="#30217f" stroke-width="5.5"/>
+    </g>
+    <path stroke="#91f1db" stroke-width="2.5" d="m182 85 6-3m-6 36 6-3m-6 36 6-3"/>
+  </g>
+  <path d="m62 39 1.5 5.5L69 46l-5.5 1.5L62 53l-1.5-5.5L55 46l5.5-1.5zm164 54 1.5 5.5 5.5 1.5-5.5 1.5L226 107l-1.5-5.5-5.5-1.5 5.5-1.5z" fill="#c6f5f6"/>
+</svg>

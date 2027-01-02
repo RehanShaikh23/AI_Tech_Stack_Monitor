@@ -14,6 +14,12 @@ The [workflow](.github/workflows/monitor.yml) is scheduled for 00:17 IST to leav
 
 See the [Make delivery setup](docs/make-com-setup.md) for the three Actions secrets, scenario mappings, test modes and recovery.
 
+## Email design
+
+[Preview the daily report in light and dark themes](docs/assets/mail-preview.png). The [email layout](src/main/resources/mail/review.html) shows the scan date, coverage and priorities, including on days with no new recommendations. Each [recommendation](src/main/resources/mail/recommendation.html) leads with an action, links to the reviewed file when a GitHub commit and line are available, and compares the current and proposed code. The runner adds source failures and model attribution before it queues the report.
+
+The illustration is a static, public [PNG](docs/assets/stack-layers.png) rendered from [the original SVG](docs/assets/stack-layers.svg). All information remains available with images disabled. The templates use inline styles and presentation tables with optional small-screen and dark theme rules. Mail clients can apply their own colors.
+
 ## Start locally
 
 Prerequisites are Docker with Compose v2, a GitHub fine-grained token and a shell. Java 21 and Maven 3.9 are needed only for a native build. The HTTP examples use Bash, curl and jq. On Windows run the examples in Git Bash with jq installed.

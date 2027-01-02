@@ -1,0 +1,33 @@
+<tr><td height="16" style="font-size:1px;line-height:16px">&nbsp;</td></tr>
+<tr><td class="paper pad" style="background-color:#ffffff;border:1px solid #e0e3ee;border-radius:17px;padding:26px 28px;color:#39425a;font:15px/23px Arial,sans-serif">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="table-layout:fixed"><tr>
+    <td valign="top"><h2 class="ink tech" style="margin:0;color:#171b32;font:bold 24px/29px Arial,sans-serif;letter-spacing:-0.7px;word-break:break-word">{{technology}}</h2></td>
+    <td width="90" align="right" valign="top" style="padding-top:2px">
+      <span style="display:inline-block;background-color:{{tint}};color:{{color}};border-radius:6px;padding:4px 9px;font:bold 11px/16px Arial,sans-serif;letter-spacing:0.7px">{{priority}}</span>
+    </td>
+  </tr></table>
+  <div class="muted" style="margin:6px 0 17px;color:#606980;font:15px/22px Consolas,'Courier New',monospace;word-break:break-all">{{current}} &rarr; <strong class="accent" style="color:#5338c3">{{proposed}}</strong></div>
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="table-layout:fixed"><tr>
+    <td class="hint" style="padding:14px 16px;background-color:#f2f0ff;border-radius:10px;color:#302a55;font:15px/23px Arial,sans-serif">
+      <div class="accent" style="font:bold 13px/20px Arial,sans-serif;color:#5536c1;margin-bottom:3px">{{reviewLabel}}</div>
+      {{action}}
+    </td>
+  </tr></table>
+  {{evidence}}
+  <p style="margin:16px 0 20px"><strong class="ink" style="color:#1d2138">Expected benefit</strong><br>{{benefit}}</p>
+  <div class="muted" style="margin:0 0 8px;color:#5b637a;font:13px/20px Consolas,'Courier New',monospace;word-break:break-all">{{location}}</div>
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="table-layout:fixed">
+    <tr><td class="code" style="padding:11px 14px 13px;border-radius:9px 9px 0 0;background-color:#f1f3f8;color:#39425a;font:14px/21px Consolas,'Courier New',monospace">
+      <div class="muted" style="font:bold 11px/18px Arial,sans-serif;color:#596279;letter-spacing:1px">CURRENT</div>
+      <pre style="white-space:pre-wrap;word-break:break-all;font:inherit;margin:2px 0 0"><code style="font:inherit">{{before}}</code></pre>
+    </td></tr>
+    <tr><td class="added code" style="padding:11px 14px 13px;border-radius:0 0 9px 9px;background-color:#e4f7ef;color:#10543e;font:14px/21px Consolas,'Courier New',monospace">
+      <div style="font:bold 11px/18px Arial,sans-serif;letter-spacing:1px">PROPOSED</div>
+      <pre style="white-space:pre-wrap;word-break:break-all;font:inherit;margin:2px 0 0"><code style="font:inherit">{{after}}</code></pre>
+    </td></tr>
+  </table>
+  <p style="margin:19px 0 15px"><strong class="ink" style="color:#1d2138">Risks and breaking changes</strong><br>{{risks}}</p>
+  <strong class="ink" style="color:#1d2138">Migration steps</strong>
+  <ol style="margin:5px 0 20px;padding-left:22px;word-wrap:break-word">{{steps}}</ol>
+  <a href="{{source}}" style="display:inline-block;background-color:#583bd0;color:#ffffff;border:1px solid #583bd0;border-radius:8px;text-decoration:none;font:bold 14px/20px Arial,sans-serif;padding:11px 16px">{{sourceLabel}} &nbsp;&#8599;</a>
+</td></tr>

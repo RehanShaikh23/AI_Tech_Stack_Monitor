@@ -316,28 +316,40 @@ def scan():
             if slug:
                 used.append(slug)
     report = api(path + "/daily-report")
-    day = dt.datetime.now(IST).date().isoformat()
+    return finish_report(report, repo, dt.datetime.now(IST).date().isoformat(), len(unique), len(new),
+                         used, failures, os.environ.get("MODE", "daily"))
+
+
+def finish_report(report, repo, day, checked, unseen, used, failures, mode):
+    # Spring renders both layouts. Only the runner knows which providers and feeds responded.
     if not report["shouldSendEmail"]:
         report["subject"] = f"{repo} | Daily scan | {day}"
-        report["htmlBody"] = ("<html><body style='font:16px Arial;color:#172638'><h2>Daily stack review</h2>"
-                              f"<p>{html.escape(repo)} · {day}</p><p>No new recommendations were recorded "
-                              f"from {len(unique)} release candidates.</p></body></html>")
-    mode = os.environ.get("MODE", "daily")
     if mode != "daily":
         report["subject"] = "[TEST] " + report["subject"]
     ai_count = len(used)
     names = list(dict.fromkeys(used))
-    note = ""
+    details = []
     if used:
-        note = f"AI recommendations via OpenRouter ({', '.join(names)}): {ai_count}."
-    if report["relevantCount"] > ai_count:
-        note += f" Rule-based recommendations: {report['relevantCount'] - ai_count}."
+        details.append(f"{ai_count} AI {'reviews' if ai_count != 1 else 'review'} via OpenRouter")
+    rules = report["relevantCount"] - ai_count
+    if rules:
+        details.append(f"{rules} rule-based {'reviews' if rules != 1 else 'review'}")
+    footer = ""
+    if details:
+        footer = "<strong>" + " &nbsp;·&nbsp; ".join(details) + "</strong>"
+    if names:
+        labels = [f'<span style="display:inline-block">{html.escape(name)}</span>' for name in names]
+        footer += ('<div style="margin:3px 0 10px;font:12px/18px Consolas,monospace">'
+                   + " &nbsp; ".join(labels) + "</div>")
+    warning = ""
     if failures:
-        note += " Incomplete checks: " + html.escape(", ".join(sorted(set(failures)))) + "."
-    footer = f"<p style='font:13px Arial;color:#475569;text-align:center'>{note}</p>"
-    report["htmlBody"] = report["htmlBody"].replace("</body>", footer + "</body>")
-    report.update(reportDate=day, mode=mode, checked=len(unique), aiAnalyses=ai_count, aiModels=names)
-    print(f"Scanned {len(unique)} releases, {len(new)} unseen, {report['relevantCount']} recommendations, "
+        warning = ('<div style="margin-top:14px;padding:11px 14px;border-radius:8px;background-color:#fff0d4;'
+                   'color:#783e08;font:14px/21px Arial,sans-serif"><strong>Incomplete checks</strong><br>'
+                   + html.escape(", ".join(sorted(set(failures)))) + "</div>")
+    report["htmlBody"] = (report["htmlBody"].replace("<!--scan-warnings-->", warning)
+                          .replace("<!--analysis-details-->", footer))
+    report.update(reportDate=day, mode=mode, checked=checked, aiAnalyses=ai_count, aiModels=names)
+    print(f"Scanned {checked} releases, {unseen} unseen, {report['relevantCount']} recommendations, "
           f"{ai_count} AI analyses, {len(failures)} incomplete checks.")
     require_ai_test(mode, report, ai_count)
     return report
